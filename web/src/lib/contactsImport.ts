@@ -1,3 +1,7 @@
+import { registerPlugin } from '@capacitor/core';
+
+const PhoneContacts = registerPlugin<{ getContacts(): Promise<{ contacts: Partial<ImportedContact>[] }> }>('PhoneContacts');
+
 export interface ImportedContact {
   name: string | null;
   phone: string | null;
@@ -71,3 +75,16 @@ function parseCsv(text: string): ImportedContact[] {
 
 export const parseContactsFile = (fileName: string, text: string) =>
   (/\.vcf$/i.test(fileName) || /BEGIN:VCARD/i.test(text) ? parseVcf(text) : parseCsv(text)).filter((c) => c.name && (c.phone || c.email));
+
+/** Rubrica del telefono (app Android): chiede il permesso ai contatti, null se negato. */
+export async function readPhoneContacts(): Promise<ImportedContact[] | null> {
+  try {
+    const { contacts } = await PhoneContacts.getContacts();
+    return contacts
+      .map((c) => ({ name: c.name?.trim() || null, phone: c.phone ?? null, email: c.email ?? null, company: c.company ?? null }))
+      .filter((c) => c.phone || c.email);
+  } catch (e) {
+    if ((e as { code?: string }).code === 'DENIED') return null;
+    throw e;
+  }
+}

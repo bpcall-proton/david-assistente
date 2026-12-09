@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RELOAD_EVENT } from '../assistant/AssistantContext';
-import { api, cached, dt } from '../lib/api';
-import { parseContactsFile } from '../lib/contactsImport';
+import { api, cached, dt, isNative } from '../lib/api';
+import { parseContactsFile, readPhoneContacts, type ImportedContact } from '../lib/contactsImport';
 
 interface Contact {
   id: number;
@@ -110,6 +110,23 @@ export default function Contacts() {
     setMsg('');
     const list = parseContactsFile(f.name, await f.text());
     if (!list.length) return setErr('Nel file non ho trovato contatti con nome e telefono o email.');
+    await importList(list);
+  };
+
+  const importPhone = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      const list = await readPhoneContacts();
+      if (!list) return setErr('Senza il permesso ai contatti non posso leggere la rubrica. Puoi concederlo in Impostazioni del telefono → App → David → Autorizzazioni.');
+      if (!list.length) return setErr('Nella rubrica del telefono non ho trovato contatti con telefono o email.');
+      await importList(list);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const importList = async (list: ImportedContact[]) => {
     if (!confirm(`Importare ${list.length} contatti nella rubrica di Sofia? Quelli già presenti vengono completati, non duplicati.`)) return;
     try {
       const r = await api<{ created: number; updated: number; skipped: number }>('/contacts/import', { body: { contacts: list.slice(0, 5000) } });
@@ -133,6 +150,13 @@ export default function Contacts() {
         <div className="wa-list-head">
           <h1>Contatti</h1>
           <span>
+            {isNative && (
+              <>
+                <button className="btn-ghost" onClick={() => void importPhone()} title="Importa i contatti della rubrica di questo telefono">
+                  Dal telefono
+                </button>{' '}
+              </>
+            )}
             <button className="btn-ghost" onClick={() => file.current?.click()} title="Importa la rubrica esportata dal telefono o da Google (.vcf o .csv)">
               Importa
             </button>{' '}

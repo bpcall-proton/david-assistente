@@ -459,7 +459,7 @@ export const userRoutes =
       const { name, args } = z.object({ name: z.string(), args: z.record(z.string(), z.any()).default({}) }).parse(req.body);
       if (name === 'ask_luna') {
         const r = await novaReply(db, uid(req), [], String(args.request ?? '').slice(0, 2000), await ownerKnowledge(db, uid(req)));
-        return { output: { answer: r.text }, usage: r.usage, panels: r.panels };
+        return { output: { answer: r.text }, usage: r.usage, panels: r.panels, device: r.device };
       }
       return { output: await runTool(db, uid(req), name, args, 'web') };
     });

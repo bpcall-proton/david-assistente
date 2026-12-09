@@ -152,6 +152,23 @@ const ALL_TOOLS: Array<ToolDef & { channels: Channel[]; pro?: boolean }> = [
   },
   {
     type: 'function',
+    name: 'open_on_device',
+    description:
+      'Apre sul telefono (o computer) del titolare l’app giusta già compilata: telefonata, SMS, WhatsApp personale, mail del telefono, mappe o una pagina web. Il titolare deve solo toccare Invia o Chiama.',
+    parameters: obj(
+      {
+        action: { type: 'string', enum: ['call', 'sms', 'whatsapp', 'email', 'maps', 'web'] },
+        to: str('Numero con prefisso o indirizzo email del destinatario'),
+        text: str('Testo del messaggio o della mail'),
+        subject: str('Oggetto della mail'),
+        query: str('Indirizzo o luogo per le mappe, ricerca o URL per il web'),
+      },
+      ['action'],
+    ),
+    channels: ['web'],
+  },
+  {
+    type: 'function',
     name: 'call_contact',
     description: 'Fa una telefonata in uscita a un contatto per conto del titolare (es. fissare o confermare un appuntamento).',
     parameters: obj({ phone: str('Numero internazionale, es. +393331234567'), goal: str('Obiettivo della chiamata') }, ['phone', 'goal']),
@@ -251,6 +268,7 @@ export function buildInstructions(channel: Channel, s: UserSettings, extra = '',
         ? 'Sii proattiva: se vedi un’occasione utile (conflitti, tempi stretti, promemoria da mettere, cose che di solito fa) proponila tu, in una frase, senza insistere.'
         : '',
       'Quando mostri agenda, messaggi o compiti apri il pannello giusto con open_panel.',
+      'Strumenti del telefono: se il titolare vuole usare il suo telefono, il suo WhatsApp, la mail del telefono o chiamare lui stesso, oppure WhatsApp Business o la mail non sono collegati, usa open_on_device: apre l’app già compilata e lui tocca Invia o Chiama. Per navigare verso un posto usa open_on_device con maps. Per le informazioni usa web_search; open_on_device con web solo se vuole vedere la pagina.',
       'Rubrica: per scrivere una email, mandare un WhatsApp o telefonare a una persona nominata, cerca prima il recapito con find_contact. Se ci sono più persone con quel nome chiedi quale; se non c’è chiedi il recapito e salvalo con save_contact. Quando il titolare ti dice qualcosa di un cliente (preferenze, note, recapiti) salvalo con save_contact.',
       s.profile.confirmBeforeSend
         ? 'Prima di inviare email, WhatsApp o fare telefonate, riassumi il contenuto e chiedi conferma esplicita.'

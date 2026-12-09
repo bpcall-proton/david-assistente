@@ -29,7 +29,7 @@ export async function webSearch(db: DB, userId: number, query: string) {
 /** `counterpart`: numero di chi sta chiamando o scrivendo (telefono e WhatsApp). */
 export async function runTool(db: DB, userId: number, name: string, args: Args, channel: Channel, counterpart?: string): Promise<unknown> {
   const cost = name === 'web_search' ? CREDIT_COST.web_search : name === 'delegate_task' ? CREDIT_COST.task : CREDIT_COST.tool;
-  const free = ['open_panel', 'end_call', 'transfer_call', 'find_contact', 'save_contact'].includes(name);
+  const free = ['open_panel', 'open_on_device', 'end_call', 'transfer_call', 'find_contact', 'save_contact'].includes(name);
   const [s, paid] = await Promise.all([getSettings(db, userId), free || consumeCredits(db, userId, cost, `Strumento ${name}`)]);
   const tz = s.profile.timezone;
   if (!paid) {
@@ -131,6 +131,8 @@ export async function runTool(db: DB, userId: number, name: string, args: Args, 
     }
     case 'open_panel':
       return { ok: true };
+    case 'open_on_device':
+      return { error: 'Si apre solo dall’app o dal browser del titolare durante la conversazione con Sofia.' };
     default:
       return { error: `Strumento sconosciuto: ${name}` };
   }

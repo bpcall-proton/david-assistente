@@ -739,3 +739,15 @@ describe('conversazioni precedenti', () => {
     expect(await ownerKnowledge(db, v)).not.toContain('Marco');
   });
 });
+
+describe('rubrica', () => {
+  it('riconosce lo stesso numero con prefisso internazionale e senza lo 0 nazionale', async () => {
+    const { samePhone } = await import('../src/services/contacts.js');
+    expect(samePhone('+39 333 1234567', '3331234567')).toBe(true);
+    expect(samePhone('+39 06 1234567', '06 1234567')).toBe(true);
+    expect(samePhone('+44 7700 900123', '07700 900123')).toBe(true);
+    expect(samePhone('+39 333 1234567', '3331234568')).toBe(false);
+    expect(samePhone('06 12345678', '3612345678')).toBe(false);
+    expect(samePhone('06 12345678', '+39 612345678')).toBe(false);
+  });
+});

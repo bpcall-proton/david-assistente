@@ -74,6 +74,7 @@ export async function novaReply(db: DB, userId: number, history: NovaMessage[], 
   const messages: any[] = [{ role: 'system', content: buildInstructions('web', s, knowledge) + '\n' + novaExpression + '\nNon annunciare operazioni prima di averle eseguite: restituisci solo la risposta finale da pronunciare. Non inventare risultati.' }, ...history.slice(-24), { role: 'user', content: message }];
   const usage = { backend_in: 0, backend_cached: 0, backend_out: 0 };
   const panels: string[] = [];
+  const device: Record<string, unknown>[] = [];
   for (let i = 0; i < 5; i++) {
     const r = await client.chat.completions.create({ model: config.novaReasoningModel, messages, tools, tool_choice: 'auto', ...(config.novaReasoningModel.startsWith('gpt-6') ? { reasoning_effort: 'none' as const } : {}) });
     const cached = r.usage?.prompt_tokens_details?.cached_tokens ?? 0;
@@ -85,7 +86,7 @@ export async function novaReply(db: DB, userId: number, history: NovaMessage[], 
     if (!m.tool_calls?.length) {
       const text = m.content?.trim();
       if (!text) throw new Error('Risposta Luna vuota');
-      return { text, usage, panels };
+      return { text, usage, panels, device };
     }
     messages.push(m);
     for (const call of m.tool_calls) {
@@ -95,10 +96,13 @@ export async function novaReply(db: DB, userId: number, history: NovaMessage[], 
         const args = JSON.parse(call.function.arguments || '{}');
         if (!definitions.some(t => t.name === call.function.name)) throw new Error('Strumento non autorizzato');
         if (call.function.name === 'open_panel') panels.push(String(args.panel ?? 'nessuno'));
-        output = await runTool(db, userId, call.function.name, args, 'web');
+        if (call.function.name === 'open_on_device') {
+          device.push(args);
+          output = { ok: true, nota: 'Si apre sul dispositivo del titolare già compilata: deve solo toccare Invia o Chiama.' };
+        } else output = await runTool(db, userId, call.function.name, args, 'web');
       } catch (e) { output = { error: (e as Error).message }; }
       messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(output ?? null) });
     }
   }
-  return { text: 'Non ho concluso tutte le verifiche. Controlliamo il risultato prima di riprovare.', usage, panels };
+  return { text: 'Non ho concluso tutte le verifiche. Controlliamo il risultato prima di riprovare.', usage, panels, device };
 }

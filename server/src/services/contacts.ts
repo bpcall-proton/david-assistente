@@ -26,10 +26,15 @@ export type ContactInput = Partial<Record<'name' | 'phone' | 'email' | 'company'
 export type SaveMode = 'auto' | 'ai' | 'manual';
 
 const digits = (n: string) => n.replace(/\D/g, '').replace(/^00/, '');
-/** Stesso numero, con o senza prefisso internazionale (al massimo 3 cifre in più). */
+/** Stesso numero, con o senza prefisso internazionale (al massimo 3 cifre in più) e con o senza lo 0 nazionale (07700… = +447700…). */
 export const samePhone = (a: string, b: string) => {
   const [x, y] = [digits(a), digits(b)].sort((p, q) => p.length - q.length);
-  return x.length >= 8 && y.endsWith(x) && y.length - x.length <= 3;
+  if (x.length < 8 || y.length - x.length > 3) return false;
+  if (y.endsWith(x)) return true;
+  // Lo 0 nazionale cade solo dopo un prefisso estero di 2-3 cifre (+44, +33…); in Italia (+39) lo 0 resta.
+  const local = x.replace(/^0/, '');
+  const country = y.slice(0, y.length - local.length);
+  return local !== x && y.endsWith(local) && country.length >= 2 && country !== '39';
 };
 const cleanPhone = (p?: string | null) => {
   const d = p ? digits(p) : '';

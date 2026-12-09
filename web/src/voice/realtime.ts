@@ -1,4 +1,5 @@
 import { api } from '../lib/api';
+import { openOnDevice, type DeviceAction } from '../lib/device';
 import { LipSync } from '../avatar/lipsync';
 
 export type VoiceStatus = 'off' | 'connecting' | 'ready' | 'listening' | 'thinking' | 'speaking';
@@ -202,10 +203,11 @@ export class RealtimeVoice {
       if (this.dc !== dc || dc?.readyState !== 'open' || !sessionId) return;
       this.setStatus('thinking');
       try {
-        const result = await api<{ text: string; usage: Record<string, number>; panels: string[] }>('/nova/delegate', { body: { sessionId, turnId, message: text.slice(0, 2000) } });
+        const result = await api<{ text: string; usage: Record<string, number>; panels: string[]; device?: DeviceAction[] }>('/nova/delegate', { body: { sessionId, turnId, message: text.slice(0, 2000) } });
         if (this.dc !== dc || dc.readyState !== 'open') return;
         for (const [k, v] of Object.entries(result.usage)) this.usage[k] = (this.usage[k] ?? 0) + v;
         for (const panel of result.panels) this.on.panel(panel);
+        for (const a of result.device ?? []) void openOnDevice(a);
         await new Promise<void>(resolve => {
           const done = () => { window.clearTimeout(timer); this.novaFinish = null; resolve(); };
           const timer = window.setTimeout(() => { this.send({ type: 'response.cancel' }); this.send({ type: 'output_audio_buffer.clear' }); done(); }, 60000);
@@ -396,12 +398,15 @@ export class RealtimeVoice {
     if (call.name === 'open_panel') {
       this.on.panel(String(args.panel ?? 'nessuno'));
       output = { ok: true };
+    } else if (call.name === 'open_on_device') {
+      output = await openOnDevice(args as DeviceAction);
     } else {
       try {
-        const r = await api<{ output: unknown; usage?: Record<string, number>; panels?: string[] }>('/tools/call', { body: { name: call.name, args } });
+        const r = await api<{ output: unknown; usage?: Record<string, number>; panels?: string[]; device?: DeviceAction[] }>('/tools/call', { body: { name: call.name, args } });
         output = r.output;
         for (const [k, v] of Object.entries(r.usage ?? {})) this.usage[k] = (this.usage[k] ?? 0) + v;
         for (const panel of r.panels ?? []) this.on.panel(panel);
+        for (const a of r.device ?? []) void openOnDevice(a);
       } catch (e) {
         output = { error: (e as Error).message };
       }
